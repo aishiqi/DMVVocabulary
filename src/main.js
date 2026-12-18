@@ -1,6 +1,5 @@
 import { PRECISIONS } from './config.js';
 import { VOICES } from './voices.js';
-import { parseWords, speakable } from './words.js';
 import { Engine } from './engine.js';
 import * as player from './player.js';
 import { load, save, getClip, putClip, clearClips, downloadedPrecisions, deleteModels } from './store.js';
@@ -36,12 +35,13 @@ const updateSettings = (patch) => { Object.assign(settings, patch); save('settin
 /* ---------- Word list ---------- */
 
 let words = [];
+let sample; // phonemes of the sample sentence
 const done = new Set(load('done', []));
 let editing = false;
 
 const SPEAKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg>';
 
-function row({ en, zh }) {
+function row({ en, zh, say: phonemes }) {
   const li = document.createElement('li');
   li.className = 'item';
   li.classList.toggle('done', done.has(en));
@@ -68,7 +68,7 @@ function row({ en, zh }) {
 
   const say = Object.assign(document.createElement('button'), { className: 'icon-btn say', type: 'button', innerHTML: SPEAKER });
   say.setAttribute('aria-label', `Say “${en}”`);
-  say.onclick = () => speak(speakable(en), li);
+  say.onclick = () => speak(phonemes, li);
 
   li.append(check, text, say);
   return li;
@@ -116,13 +116,17 @@ function toast(message) {
   toastTimer = setTimeout(() => { ui.toast.hidden = true; }, 5000);
 }
 
-async function speak(text, el) {
+/** Phonemes differ between American and British voices. */
+const accent = (phonemes, voice) => (voice.startsWith('b') ? phonemes.gb : phonemes.us);
+
+async function speak(say, el) {
   player.unlock();
   player.stop();
   const mine = ++request; // a newer tap replaces this one
   mark(el, 'busy');
   const { dtype, device, voice, speed } = settings;
-  const key = [device, dtype, voice, speed, text].join('|');
+  const phonemes = accent(say, voice);
+  const key = [device, dtype, voice, speed, phonemes].join('|');
   try {
     let clip = await getClip(key);
     if (!clip) {
@@ -135,7 +139,7 @@ async function speak(text, el) {
       }
       await loadModel();
       if (mine !== request) return;
-      clip = await engine.speak(text, voice, speed);
+      clip = await engine.speak(phonemes, voice, speed);
       putClip(key, clip);
     }
     if (mine !== request) return;
@@ -173,7 +177,7 @@ async function loadModel() {
       ui.progress.firstElementChild.style.transform = `scaleX(${p.loaded / p.total})`;
       setStatus(`Loading model: ${Math.round(p.loaded / 1e6)} of ${Math.round(p.total / 1e6)} MB`);
     };
-    const attempt = () => engine.load({ device, dtype, voice }, onProgress);
+    const attempt = () => engine.load({ device, dtype, voice, sample: accent(sample, voice) }, onProgress);
     // Safari occasionally drops a large download with "Internal error"; a fresh worker recovers.
     await attempt().catch((err) => {
       if (err.message === 'Cancelled') throw err;
@@ -245,7 +249,7 @@ ui.autoload.onchange = () => updateSettings({ autoload: ui.autoload.checked });
 ui.voice.onchange = () => updateSettings({ voice: ui.voice.value });
 ui.speed.oninput = () => { renderSpeed(); updateSettings({ speed: Number(ui.speed.value) }); };
 ui.download.onclick = () => loadModel().catch(() => {});
-ui.preview.onclick = () => speak('Turn left at the next street.', ui.preview);
+ui.preview.onclick = () => speak(sample, ui.preview);
 $('clear-audio').onclick = async () => { await clearClips(); setStatus('Saved audio cleared.'); toast('Saved audio cleared.'); };
 $('delete-model').onclick = async () => {
   if (!confirm('Delete the downloaded models? You can download them again later.')) return;
@@ -258,9 +262,9 @@ $('delete-model').onclick = async () => {
 
 async function start() {
   try {
-    const res = await fetch('./words.txt', { cache: 'no-cache' });
+    const res = await fetch('./words.json', { cache: 'no-cache' });
     if (!res.ok) throw new Error(res.status);
-    words = parseWords(await res.text());
+    ({ words, sample } = await res.json());
     ui.list.replaceChildren(...words.map(row));
   } catch {
     ui.empty.hidden = false;

@@ -20,7 +20,7 @@ export class Engine {
     });
   }
 
-  load({ device, dtype, voice }, onProgress) {
+  load({ device, dtype, voice, sample }, onProgress) {
     const config = `${device}:${dtype}`;
     if (this.config === config) return Promise.resolve();
     if (this.loading?.config === config) return this.loading.promise;
@@ -42,7 +42,7 @@ export class Engine {
       this.reset();
     };
 
-    const promise = this.call('load', { device, dtype, voice }).then(
+    const promise = this.call('load', { device, dtype, voice, sample }).then(
       () => { this.config = config; this.loading = null; },
       (err) => { if (this.worker === worker) this.reset(); throw err; },
     );
@@ -50,5 +50,5 @@ export class Engine {
     return promise;
   }
 
-  speak(text, voice, speed) { return this.call('speak', { text, voice, speed }); }
+  speak(phonemes, voice, speed) { return this.call('speak', { phonemes, voice, speed }); }
 }

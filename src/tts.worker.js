@@ -10,8 +10,9 @@ env.wasmPaths = {
 
 let tts;
 
-async function speak(text, voice, speed) {
-  const { audio, sampling_rate } = await tts.generate(text, { voice, speed });
+async function speak(phonemes, voice, speed) {
+  const { input_ids } = tts.tokenizer(phonemes, { truncation: true });
+  const { audio, sampling_rate } = await tts.generate_from_ids(input_ids, { voice, speed });
   let peak = 0;
   for (const s of audio) {
     if (Number.isNaN(s)) { peak = 0; break; }
@@ -22,7 +23,7 @@ async function speak(text, voice, speed) {
 }
 
 const handlers = {
-  async load({ device, dtype, voice }) {
+  async load({ device, dtype, voice, sample }) {
     tts = await KokoroTTS.from_pretrained(MODEL_ID, {
       device,
       dtype,
@@ -34,9 +35,9 @@ const handlers = {
     });
     self.postMessage({ type: 'warming' });
     // Fetches the voice, compiles GPU shaders and proves this precision works here.
-    await speak('Ready.', voice, 1);
+    await speak(sample, voice, 1);
   },
-  speak: ({ text, voice, speed }) => speak(text, voice, speed),
+  speak: ({ phonemes, voice, speed }) => speak(phonemes, voice, speed),
 };
 
 // The model handles one request at a time.

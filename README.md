@@ -10,6 +10,8 @@ California DMV road test words and instructions in English and Chinese, made for
 - **Show hidden** puts a check in front of every row. Checked rows turn gray, and disappear when you tap **Hide checked**.
 - **Settings** (top right) downloads the model and sets GPU or CPU, precision, voice and speed.
 
+Phonemes are worked out when the site is built, because the espeak library hangs in iOS Safari.
+
 GPU speech on iPhone needs iOS 26 or later. Other devices fall back to the CPU, which is slower.
 
 ## Changing the words
