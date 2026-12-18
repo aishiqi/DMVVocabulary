@@ -1,40 +1,54 @@
+import { AutoTokenizer, StyleTextToSpeech2Model } from '@huggingface/transformers';
 import { KokoroTTS, env } from 'kokoro-js';
-import wasmUrl from '../node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.wasm?url';
-import mjsUrl from '../node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.mjs?url';
-import { MODEL_ID } from './config.js';
+import gpuWasm from '../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm?url';
+import gpuMjs from '../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.mjs?url';
+import cpuWasm from '../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm?url';
+import cpuMjs from '../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs?url';
+import { PRECISIONS } from './config.js';
+import { roughness } from './noise.js';
 
-env.wasmPaths = {
-  wasm: new URL(wasmUrl, self.location.href).href,
-  mjs: new URL(mjsUrl, self.location.href).href,
-};
+const absolute = (url) => new URL(url, self.location.href).href;
+const MAX_ROUGHNESS = 1.2; // the breathiest real phrase measured 0.7
 
 let tts;
 
 async function speak(phonemes, voice, speed) {
   const { input_ids } = tts.tokenizer(phonemes, { truncation: true });
   const { audio, sampling_rate } = await tts.generate_from_ids(input_ids, { voice, speed });
-  let peak = 0;
-  for (const s of audio) {
-    if (Number.isNaN(s)) { peak = 0; break; }
-    peak = Math.max(peak, Math.abs(s));
+  const rough = roughness(audio);
+  // Written so that NaN (broken or silent output) fails too.
+  if (!(rough < MAX_ROUGHNESS)) {
+    throw Object.assign(new Error(`模型生成的是噪音，不是语音（${rough.toFixed(2)}）。`), { code: 'noise' });
   }
-  if (peak < 0.005) throw new Error('模型没有生成有效的声音，请换一种精度。');
-  return { samples: audio, rate: sampling_rate };
+  return { samples: audio, rate: sampling_rate, rough };
 }
 
 const handlers = {
   async load({ device, dtype, voice, sample }) {
-    tts = await KokoroTTS.from_pretrained(MODEL_ID, {
-      device,
-      dtype,
+    const { source, optimization } = PRECISIONS.find((p) => p.id === dtype);
+    env.wasmPaths = device === 'webgpu'
+      ? { wasm: absolute(gpuWasm), mjs: absolute(gpuMjs) }
+      : { wasm: absolute(cpuWasm), mjs: absolute(cpuMjs) };
+    const options = {
+      revision: source.revision,
       progress_callback: (p) => {
         if (p.status === 'progress' && p.file.endsWith('.onnx')) {
           self.postMessage({ type: 'progress', loaded: p.loaded, total: p.total });
         }
       },
-    });
+    };
+    const [model, tokenizer] = await Promise.all([
+      StyleTextToSpeech2Model.from_pretrained(source.repo, {
+        ...options,
+        device,
+        dtype,
+        session_options: optimization ? { graphOptimizationLevel: optimization } : {},
+      }),
+      AutoTokenizer.from_pretrained(source.repo, options),
+    ]);
+    tts = new KokoroTTS(model, tokenizer);
     self.postMessage({ type: 'warming' });
-    // Fetches the voice, compiles GPU shaders and proves this precision works here.
+    // Fetches the voice, compiles GPU shaders and proves this device produces speech, not noise.
     await speak(sample, voice, 1);
   },
   speak: ({ phonemes, voice, speed }) => speak(phonemes, voice, speed),
@@ -48,7 +62,7 @@ self.onmessage = ({ data }) => {
       const result = await handlers[data.type](data);
       self.postMessage({ type: 'done', id: data.id, result }, result ? [result.samples.buffer] : []);
     } catch (err) {
-      self.postMessage({ type: 'failed', id: data.id, error: err?.message ?? String(err) });
+      self.postMessage({ type: 'failed', id: data.id, error: err?.message ?? String(err), code: err?.code });
     }
   });
 };

@@ -12,7 +12,7 @@ California DMV road test words and instructions in English and Chinese, made for
 
 Phonemes are worked out when the site is built, because the espeak library hangs in iOS Safari.
 
-GPU speech on iPhone needs iOS 26 or later. Other devices fall back to the CPU, which is slower.
+GPU speech on iPhone needs iOS 26 or later. Other devices fall back to the CPU, which is slower. The GPU uses [a patched fp16 copy](https://huggingface.co/tituslhy/Kokoro-82M-v1.0-ONNX-webgpu) of the model, because the official one overflows into noise on some GPUs. Every phrase is checked for noise before it plays, and the app switches to the CPU if it finds any.
 
 ## Changing the words
 

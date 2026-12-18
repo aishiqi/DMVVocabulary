@@ -1,4 +1,4 @@
-import { MODEL_ID, PRECISIONS } from './config.js';
+import { PRECISIONS } from './config.js';
 
 const read = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -9,7 +9,7 @@ export const save = (key, value) => {
 export const load = read;
 
 /* Spoken clips, kept in the Cache API as 16-bit PCM. */
-const CLIPS = 'spoken-clips-v1';
+const CLIPS = 'spoken-clips-v2';
 const clipUrl = (key) => new URL(`./__clip/${encodeURIComponent(key)}`, location.href).href;
 
 export async function getClip(key) {
@@ -33,11 +33,24 @@ export const clearClips = () => caches.delete(CLIPS);
 /* Model files, cached by transformers.js and kokoro-js. */
 const MODEL_CACHES = ['transformers-cache', 'kokoro-voices'];
 
+const isFile = (url, p) => url.includes(p.source.repo) && url.endsWith(`/${p.file}`);
+
 export async function downloadedPrecisions() {
   try {
     const urls = (await (await caches.open(MODEL_CACHES[0])).keys()).map((r) => r.url);
-    return PRECISIONS.filter((p) => urls.some((u) => u.includes(MODEL_ID) && u.endsWith(`/${p.file}`))).map((p) => p.id);
+    return PRECISIONS.filter((p) => urls.some((u) => isFile(u, p))).map((p) => p.id);
   } catch { return []; }
 }
 
 export const deleteModels = () => Promise.all(MODEL_CACHES.map((c) => caches.delete(c)));
+
+/** Frees space taken by models this version no longer uses, and by clips the broken fp16 model made. */
+export async function removeOutdated() {
+  try {
+    await caches.delete('spoken-clips-v1');
+    const cache = await caches.open(MODEL_CACHES[0]);
+    for (const request of await cache.keys()) {
+      if (request.url.endsWith('.onnx') && !PRECISIONS.some((p) => isFile(request.url, p))) await cache.delete(request);
+    }
+  } catch { /* nothing to clean */ }
+}

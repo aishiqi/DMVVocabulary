@@ -33,7 +33,7 @@ export class Engine {
       const job = this.pending.get(data.id);
       this.pending.delete(data.id);
       if (data.type === 'done') job?.resolve(data.result);
-      else job?.reject(new Error(data.error));
+      else job?.reject(Object.assign(new Error(data.error), { code: data.code }));
     };
     worker.onerror = (e) => {
       const { pending } = this;

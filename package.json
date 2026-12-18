@@ -10,5 +10,8 @@
   "devDependencies": {
     "kokoro-js": "^1.2.1",
     "vite": "^8.4.4"
+  },
+  "overrides": {
+    "@huggingface/transformers": "4.3.2"
   }
 }

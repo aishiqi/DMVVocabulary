@@ -2,7 +2,7 @@ import { PRECISIONS } from './config.js';
 import { VOICES } from './voices.js';
 import { Engine } from './engine.js';
 import * as player from './player.js';
-import { load, save, getClip, putClip, clearClips, downloadedPrecisions, deleteModels } from './store.js';
+import { load, save, getClip, putClip, clearClips, downloadedPrecisions, deleteModels, removeOutdated } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -101,6 +101,7 @@ ui.hidden.onclick = () => { editing = !editing; renderToggles(); };
 
 let activeRow = null;
 let request = 0;
+let lastResult = '无';
 
 function mark(el, state) {
   activeRow?.classList.remove('busy', 'playing');
@@ -133,22 +134,28 @@ async function speak(say, el) {
       if (!isReady() && !(await downloadedPrecisions()).includes(dtype)) {
         if (mine !== request) return;
         mark(null);
+        player.idle();
         openSettings();
         setStatus('请先下载模型，只需下载一次。');
         return;
       }
       await loadModel();
       if (mine !== request) return;
+      const started = performance.now();
       clip = await engine.speak(phonemes, voice, speed);
+      lastResult = `${Math.round(performance.now() - started)} ms, 粗糙度 ${clip.rough.toFixed(2)}`;
       putClip(key, clip);
     }
     if (mine !== request) return;
     mark(el, 'playing');
-    player.play(clip, () => mark(null));
+    await player.play(clip, () => { mark(null); player.idle(); });
   } catch (err) {
     if (mine !== request) return;
     mark(null);
+    player.idle();
     if (err.message === 'Cancelled') return;
+    lastResult = err.message;
+    if (err.code === 'noise' && settings.device === 'webgpu') { await useCpu(); openSettings(); return; }
     if (ui.settings.open) setStatus(`无法播放。${err.message}`, true);
     else toast(`无法播放。${err.message}`);
   }
@@ -175,12 +182,14 @@ async function loadModel() {
     const onProgress = (p) => {
       if (p.type === 'warming') return setStatus('正在准备声音…');
       ui.progress.firstElementChild.style.transform = `scaleX(${p.loaded / p.total})`;
-      setStatus(`正在加载模型：${Math.round(p.loaded / 1e6)} / ${Math.round(p.total / 1e6)} MB`);
+      setStatus(p.loaded < p.total
+        ? `正在加载模型：${Math.round(p.loaded / 1e6)} / ${Math.round(p.total / 1e6)} MB`
+        : '正在启动模型，可能需要十几秒…');
     };
     const attempt = () => engine.load({ device, dtype, voice, sample: accent(sample, voice) }, onProgress);
     // Safari occasionally drops a large download with "Internal error"; a fresh worker recovers.
     await attempt().catch((err) => {
-      if (err.message === 'Cancelled') throw err;
+      if (err.message === 'Cancelled' || err.code === 'noise') throw err;
       return attempt();
     });
     navigator.storage?.persist?.().catch(() => {});
@@ -216,6 +225,13 @@ async function renderModel() {
   if (!engine.loading) setStatus(isReady() ? '点按任意喇叭按钮即可收听。' : downloaded ? '已下载，点按喇叭按钮时会自动加载。' : '尚未下载，建议连接 Wi-Fi。');
 }
 
+/** The GPU on this device gets the maths wrong, so stop using it. */
+async function useCpu() {
+  await changeModel({ device: 'wasm', dtype: bestPrecision('wasm') });
+  if (!(await downloadedPrecisions()).includes(settings.dtype)) setStatus('这台设备的 GPU 生成的是噪音，已改用 CPU。请点按“下载模型”（92 MB）。', true);
+  else setStatus('这台设备的 GPU 生成的是噪音，已改用 CPU。请再点一次喇叭。', true);
+}
+
 async function changeModel(patch) {
   updateSettings(patch);
   engine.reset(); // frees the old model's memory
@@ -248,7 +264,7 @@ ui.dtype.onchange = () => changeModel({ dtype: ui.dtype.value });
 ui.autoload.onchange = () => updateSettings({ autoload: ui.autoload.checked });
 ui.voice.onchange = () => updateSettings({ voice: ui.voice.value });
 ui.speed.oninput = () => { renderSpeed(); updateSettings({ speed: Number(ui.speed.value) }); };
-ui.download.onclick = () => loadModel().catch(() => {});
+ui.download.onclick = () => loadModel().catch((err) => { if (err.code === 'noise' && settings.device === 'webgpu') useCpu(); });
 ui.preview.onclick = () => speak(sample, ui.preview);
 $('clear-audio').onclick = async () => { await clearClips(); setStatus('已清除保存的音频。'); toast('已清除保存的音频。'); };
 $('delete-model').onclick = async () => {
@@ -256,6 +272,19 @@ $('delete-model').onclick = async () => {
   engine.reset();
   await deleteModels();
   await renderModel();
+};
+
+$('copy-info').onclick = async () => {
+  const info = [
+    `版本 ${__BUILD__}`,
+    navigator.userAgent,
+    `GPU ${hasGpu ? `${adapter.info?.vendor ?? ''} ${adapter.info?.architecture ?? ''} f16=${hasF16}` : '无'}`,
+    `设置 ${settings.device} ${settings.dtype} ${settings.voice} ${settings.speed}×`,
+    `模型 ${isReady() ? '已就绪' : '未加载'}：${ui.status.textContent}`,
+    `上次生成 ${lastResult}`,
+    `音频 ${player.state()}`,
+  ].join('\n');
+  try { await navigator.clipboard.writeText(info); setStatus('已复制，可以粘贴发给开发者。'); } catch { prompt('请复制以下内容：', info); }
 };
 
 /* ---------- Start ---------- */
@@ -274,6 +303,7 @@ async function start() {
 
   if (import.meta.env.PROD) navigator.serviceWorker?.register('./sw.js').catch(() => {});
 
+  await removeOutdated();
   const crashedOn = load('loading', null);
   save('loading', null);
   await renderModel();
@@ -282,7 +312,7 @@ async function start() {
     ui.autoload.checked = false;
     toast(`上次加载 ${crashedOn} 模型时中断了。如果反复出现，请在设置中改用更小的模型或 CPU。`);
   } else if (settings.autoload && (await downloadedPrecisions()).includes(settings.dtype)) {
-    loadModel().catch(() => {});
+    loadModel().catch((err) => { if (err.code === 'noise') useCpu(); });
   }
 }
 start();

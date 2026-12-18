@@ -29,6 +29,7 @@ const wordsFile = {
 
 export default defineConfig({
   base: './',
+  define: { __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16)) },
   plugins: [wordsFile],
   resolve: { alias: { phonemizer: fileURLToPath(new URL('./src/no-phonemizer.js', import.meta.url)) } },
   worker: { format: 'es' },
