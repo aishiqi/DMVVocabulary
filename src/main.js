@@ -51,7 +51,7 @@ function row({ en, zh, say: phonemes }) {
   const box = document.createElement('input');
   box.type = 'checkbox';
   box.checked = done.has(en);
-  box.setAttribute('aria-label', `Hide “${en}”`);
+  box.setAttribute('aria-label', `隐藏“${en}”`);
   box.onchange = () => {
     if (box.checked) done.add(en); else done.delete(en);
     li.classList.toggle('done', box.checked);
@@ -62,12 +62,12 @@ function row({ en, zh, say: phonemes }) {
 
   const text = document.createElement('div');
   text.className = 'words';
-  const enEl = Object.assign(document.createElement('div'), { className: 'en', textContent: en });
+  const enEl = Object.assign(document.createElement('div'), { className: 'en', textContent: en, lang: 'en' });
   const zhEl = Object.assign(document.createElement('div'), { className: 'zh', textContent: zh, lang: 'zh-Hans' });
   text.append(enEl, zhEl);
 
   const say = Object.assign(document.createElement('button'), { className: 'icon-btn say', type: 'button', innerHTML: SPEAKER });
-  say.setAttribute('aria-label', `Say “${en}”`);
+  say.setAttribute('aria-label', `朗读“${en}”`);
   say.onclick = () => speak(phonemes, li);
 
   li.append(check, text, say);
@@ -77,19 +77,19 @@ function row({ en, zh, say: phonemes }) {
 function renderCount() {
   const hidden = words.filter((w) => done.has(w.en)).length;
   const shown = words.length - hidden;
-  ui.count.textContent = hidden ? `${shown} to learn, ${hidden} hidden` : `${words.length} words and phrases`;
+  ui.count.textContent = hidden ? `待学 ${shown} 条，已隐藏 ${hidden} 条` : `共 ${words.length} 条单词和指令`;
   const allHidden = words.length > 0 && shown === 0 && !editing;
   ui.empty.hidden = !allHidden;
-  if (allHidden) ui.empty.textContent = 'Everything is hidden. Tap “Show hidden” to bring words back.';
+  if (allHidden) ui.empty.textContent = '全部词句都已隐藏。点按“显示已隐藏”可以找回。';
 }
 
 function renderToggles() {
   const showZh = load('showTranslation', true);
   ui.list.classList.toggle('no-zh', !showZh);
-  ui.translation.textContent = showZh ? 'Hide 中文' : 'Show 中文';
+  ui.translation.textContent = showZh ? '隐藏翻译' : '显示翻译';
   ui.translation.setAttribute('aria-pressed', showZh);
   ui.list.classList.toggle('editing', editing);
-  ui.hidden.textContent = editing ? 'Hide checked' : 'Show hidden';
+  ui.hidden.textContent = editing ? '隐藏已勾选' : '显示已隐藏';
   ui.hidden.setAttribute('aria-pressed', editing);
   renderCount();
 }
@@ -134,7 +134,7 @@ async function speak(say, el) {
         if (mine !== request) return;
         mark(null);
         openSettings();
-        setStatus('Download the model once to hear the words.');
+        setStatus('请先下载模型，只需下载一次。');
         return;
       }
       await loadModel();
@@ -149,8 +149,8 @@ async function speak(say, el) {
     if (mine !== request) return;
     mark(null);
     if (err.message === 'Cancelled') return;
-    if (ui.settings.open) setStatus(`Couldn’t play that. ${err.message}`, true);
-    else toast(`Couldn’t play that. ${err.message}`);
+    if (ui.settings.open) setStatus(`无法播放。${err.message}`, true);
+    else toast(`无法播放。${err.message}`);
   }
 }
 
@@ -170,12 +170,12 @@ async function loadModel() {
   save('loading', dtype);
   ui.download.disabled = true;
   ui.progress.hidden = false;
-  setStatus('Loading model…');
+  setStatus('正在加载模型…');
   try {
     const onProgress = (p) => {
-      if (p.type === 'warming') return setStatus('Preparing the voice…');
+      if (p.type === 'warming') return setStatus('正在准备声音…');
       ui.progress.firstElementChild.style.transform = `scaleX(${p.loaded / p.total})`;
-      setStatus(`Loading model: ${Math.round(p.loaded / 1e6)} of ${Math.round(p.total / 1e6)} MB`);
+      setStatus(`正在加载模型：${Math.round(p.loaded / 1e6)} / ${Math.round(p.total / 1e6)} MB`);
     };
     const attempt = () => engine.load({ device, dtype, voice, sample: accent(sample, voice) }, onProgress);
     // Safari occasionally drops a large download with "Internal error"; a fresh worker recovers.
@@ -187,7 +187,7 @@ async function loadModel() {
     await renderModel();
   } catch (err) {
     await renderModel();
-    if (err.message !== 'Cancelled') setStatus(`The model didn’t load. ${err.message}`, true);
+    if (err.message !== 'Cancelled') setStatus(`模型加载失败。${err.message}`, true);
     throw err;
   } finally {
     save('loading', null);
@@ -205,15 +205,15 @@ async function renderModel() {
 
   const best = bestPrecision(settings.device);
   ui.note.textContent = !hasGpu
-    ? 'No GPU is available to this browser, so the model runs on the CPU. On iPhone, WebGPU needs iOS 26 or later.'
+    ? '当前浏览器无法使用 GPU，模型将在 CPU 上运行。iPhone 需要 iOS 26 或更高版本才能使用 GPU。'
     : settings.dtype === best
-      ? `${best} is the recommended precision for the ${settings.device === 'webgpu' ? 'GPU' : 'CPU'}.`
-      : `${best} is recommended here. Larger models can run out of memory on iPhone.`;
+      ? `${settings.device === 'webgpu' ? 'GPU' : 'CPU'} 推荐使用 ${best}。`
+      : `推荐使用 ${best}。较大的模型可能会让 iPhone 内存不足。`;
 
   const downloaded = have.includes(settings.dtype);
   ui.download.disabled = isReady() || !!engine.loading;
-  ui.download.textContent = isReady() ? 'Model ready' : downloaded ? 'Load model' : 'Download model';
-  if (!engine.loading) setStatus(isReady() ? 'Tap any speaker button to listen.' : downloaded ? 'Downloaded. It loads when you tap a speaker button.' : 'Not downloaded yet. Wi-Fi recommended.');
+  ui.download.textContent = isReady() ? '模型已就绪' : downloaded ? '加载模型' : '下载模型';
+  if (!engine.loading) setStatus(isReady() ? '点按任意喇叭按钮即可收听。' : downloaded ? '已下载，点按喇叭按钮时会自动加载。' : '尚未下载，建议连接 Wi-Fi。');
 }
 
 async function changeModel(patch) {
@@ -250,9 +250,9 @@ ui.voice.onchange = () => updateSettings({ voice: ui.voice.value });
 ui.speed.oninput = () => { renderSpeed(); updateSettings({ speed: Number(ui.speed.value) }); };
 ui.download.onclick = () => loadModel().catch(() => {});
 ui.preview.onclick = () => speak(sample, ui.preview);
-$('clear-audio').onclick = async () => { await clearClips(); setStatus('Saved audio cleared.'); toast('Saved audio cleared.'); };
+$('clear-audio').onclick = async () => { await clearClips(); setStatus('已清除保存的音频。'); toast('已清除保存的音频。'); };
 $('delete-model').onclick = async () => {
-  if (!confirm('Delete the downloaded models? You can download them again later.')) return;
+  if (!confirm('要删除已下载的模型吗？以后可以重新下载。')) return;
   engine.reset();
   await deleteModels();
   await renderModel();
@@ -268,7 +268,7 @@ async function start() {
     ui.list.replaceChildren(...words.map(row));
   } catch {
     ui.empty.hidden = false;
-    ui.empty.textContent = 'The word list didn’t load. Check your connection and reload.';
+    ui.empty.textContent = '词表加载失败。请检查网络后刷新页面。';
   }
   renderToggles();
 
@@ -280,7 +280,7 @@ async function start() {
   if (crashedOn) {
     updateSettings({ autoload: false });
     ui.autoload.checked = false;
-    toast(`Loading ${crashedOn} didn’t finish last time. If it keeps happening, pick a smaller precision in Settings.`);
+    toast(`上次加载 ${crashedOn} 模型时中断了。如果反复出现，请在设置中改用更小的模型或 CPU。`);
   } else if (settings.autoload && (await downloadedPrecisions()).includes(settings.dtype)) {
     loadModel().catch(() => {});
   }

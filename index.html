@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-Hans">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>DMV Vocabulary</title>
-  <meta name="description" content="California DMV road test vocabulary, English and Chinese, with spoken English.">
+  <title>DMV 路考英语</title>
+  <meta name="description" content="加州 DMV 路考英语单词和指令，中英对照，可听英语发音。">
   <meta name="theme-color" content="#f4f5f2" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#141614" media="(prefers-color-scheme: dark)">
-  <meta name="apple-mobile-web-app-title" content="DMV Vocab">
+  <meta name="apple-mobile-web-app-title" content="DMV 路考">
   <link rel="apple-touch-icon" href="/icon.png">
   <link rel="icon" href="/icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -15,17 +15,17 @@
 </head>
 <body>
   <header class="bar">
-    <button id="toggle-translation" class="text-btn" type="button" aria-pressed="true">Hide 中文</button>
+    <button id="toggle-translation" class="text-btn" type="button" aria-pressed="true">隐藏翻译</button>
     <div class="bar-end">
-      <button id="toggle-hidden" class="text-btn" type="button" aria-pressed="false">Show hidden</button>
-      <button id="open-settings" class="icon-btn" type="button" aria-label="Settings">
+      <button id="toggle-hidden" class="text-btn" type="button" aria-pressed="false">显示已隐藏</button>
+      <button id="open-settings" class="icon-btn" type="button" aria-label="设置">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg>
       </button>
     </div>
   </header>
 
   <main>
-    <h1>DMV road test</h1>
+    <h1>DMV 路考英语</h1>
     <p id="count" class="count"></p>
     <ul id="list" class="list"></ul>
     <p id="empty" class="empty" hidden></p>
@@ -35,44 +35,44 @@
 
   <dialog id="settings" aria-labelledby="settings-title">
     <div class="sheet-head">
-      <h2 id="settings-title">Settings</h2>
-      <button id="close-settings" class="text-btn strong" type="button">Done</button>
+      <h2 id="settings-title">设置</h2>
+      <button id="close-settings" class="text-btn strong" type="button">完成</button>
     </div>
     <div class="sheet-body">
       <section>
-        <h3>Kokoro 82M model</h3>
+        <h3>Kokoro 82M 语音模型</h3>
         <div class="group">
-          <label class="row"><span>Run on</span>
+          <label class="row"><span>运行方式</span>
             <select id="device">
-              <option value="webgpu">GPU (WebGPU)</option>
-              <option value="wasm">CPU (slower)</option>
+              <option value="webgpu">GPU（WebGPU）</option>
+              <option value="wasm">CPU（较慢）</option>
             </select>
           </label>
-          <label class="row"><span>Precision</span><select id="dtype"></select></label>
-          <label class="row"><span>Load when app opens</span><input id="autoload" type="checkbox" class="switch"></label>
+          <label class="row"><span>精度</span><select id="dtype"></select></label>
+          <label class="row"><span>打开时自动加载</span><input id="autoload" type="checkbox" class="switch"></label>
         </div>
         <p id="model-note" class="note"></p>
-        <button id="download" class="primary" type="button">Download model</button>
+        <button id="download" class="primary" type="button">下载模型</button>
         <div id="progress" class="progress" hidden><div></div></div>
         <p id="model-status" class="note" role="status"></p>
       </section>
 
       <section>
-        <h3>Voice</h3>
+        <h3>发音</h3>
         <div class="group">
-          <label class="row"><span>Voice</span><select id="voice"></select></label>
-          <label class="row"><span>Speed</span><input id="speed" type="range" min="0.5" max="1.5" step="0.05"><output id="speed-out" for="speed"></output></label>
-          <button id="preview" class="row action" type="button">Play a sample</button>
+          <label class="row"><span>声音</span><select id="voice"></select></label>
+          <label class="row"><span>语速</span><input id="speed" type="range" min="0.5" max="1.5" step="0.05"><output id="speed-out" for="speed"></output></label>
+          <button id="preview" class="row action" type="button">试听</button>
         </div>
       </section>
 
       <section>
-        <h3>Storage</h3>
+        <h3>存储</h3>
         <div class="group">
-          <button id="clear-audio" class="row action" type="button">Clear saved audio</button>
-          <button id="delete-model" class="row action danger" type="button">Delete downloaded models</button>
+          <button id="clear-audio" class="row action" type="button">清除已保存的音频</button>
+          <button id="delete-model" class="row action danger" type="button">删除已下载的模型</button>
         </div>
-        <p class="note">Each phrase is saved after it is spoken once, so it plays instantly next time. Everything runs on this device.</p>
+        <p class="note">每个词句第一次播放后会保存下来，下次点按即可立即播放。语音全部在本机生成。</p>
       </section>
     </div>
   </dialog>

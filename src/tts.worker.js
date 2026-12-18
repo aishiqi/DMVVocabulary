@@ -18,7 +18,7 @@ async function speak(phonemes, voice, speed) {
     if (Number.isNaN(s)) { peak = 0; break; }
     peak = Math.max(peak, Math.abs(s));
   }
-  if (peak < 0.005) throw new Error('The model produced no usable sound. Try a different precision.');
+  if (peak < 0.005) throw new Error('模型没有生成有效的声音，请换一种精度。');
   return { samples: audio, rate: sampling_rate };
 }
 

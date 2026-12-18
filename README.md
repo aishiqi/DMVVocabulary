@@ -6,9 +6,9 @@ California DMV road test words and instructions in English and Chinese, made for
 
 ## Using it
 
-- **Hide 中文 / Show 中文** (top left) toggles the translations.
-- **Show hidden** puts a check in front of every row. Checked rows turn gray, and disappear when you tap **Hide checked**.
-- **Settings** (top right) downloads the model and sets GPU or CPU, precision, voice and speed.
+- **隐藏翻译 / 显示翻译** (top left) toggles the translations.
+- **显示已隐藏** puts a check in front of every row. Checked rows turn gray, and disappear when you tap **隐藏已勾选**.
+- **设置** (Settings) (top right) downloads the model and sets GPU or CPU, precision, voice and speed.
 
 Phonemes are worked out when the site is built, because the espeak library hangs in iOS Safari.
 

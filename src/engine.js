@@ -38,7 +38,7 @@ export class Engine {
     worker.onerror = (e) => {
       const { pending } = this;
       this.pending = new Map();
-      pending.forEach(({ reject }) => reject(new Error(e.message || 'The speech engine stopped.')));
+      pending.forEach(({ reject }) => reject(new Error(e.message || '语音引擎已停止。')));
       this.reset();
     };
 
