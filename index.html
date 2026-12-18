@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>DMV Vocabulary</title>
+  <meta name="description" content="California DMV road test vocabulary, English and Chinese, with spoken English.">
+  <meta name="theme-color" content="#f4f5f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141614" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-title" content="DMV Vocab">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <link rel="icon" href="/icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <header class="bar">
+    <button id="toggle-translation" class="text-btn" type="button" aria-pressed="true">Hide 中文</button>
+    <div class="bar-end">
+      <button id="toggle-hidden" class="text-btn" type="button" aria-pressed="false">Show hidden</button>
+      <button id="open-settings" class="icon-btn" type="button" aria-label="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <h1>DMV road test</h1>
+    <p id="count" class="count"></p>
+    <ul id="list" class="list"></ul>
+    <p id="empty" class="empty" hidden></p>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="sheet-head">
+      <h2 id="settings-title">Settings</h2>
+      <button id="close-settings" class="text-btn strong" type="button">Done</button>
+    </div>
+    <div class="sheet-body">
+      <section>
+        <h3>Kokoro 82M model</h3>
+        <div class="group">
+          <label class="row"><span>Run on</span>
+            <select id="device">
+              <option value="webgpu">GPU (WebGPU)</option>
+              <option value="wasm">CPU (slower)</option>
+            </select>
+          </label>
+          <label class="row"><span>Precision</span><select id="dtype"></select></label>
+          <label class="row"><span>Load when app opens</span><input id="autoload" type="checkbox" class="switch"></label>
+        </div>
+        <p id="model-note" class="note"></p>
+        <button id="download" class="primary" type="button">Download model</button>
+        <div id="progress" class="progress" hidden><div></div></div>
+        <p id="model-status" class="note" role="status"></p>
+      </section>
+
+      <section>
+        <h3>Voice</h3>
+        <div class="group">
+          <label class="row"><span>Voice</span><select id="voice"></select></label>
+          <label class="row"><span>Speed</span><input id="speed" type="range" min="0.5" max="1.5" step="0.05"><output id="speed-out" for="speed"></output></label>
+          <button id="preview" class="row action" type="button">Play a sample</button>
+        </div>
+      </section>
+
+      <section>
+        <h3>Storage</h3>
+        <div class="group">
+          <button id="clear-audio" class="row action" type="button">Clear saved audio</button>
+          <button id="delete-model" class="row action danger" type="button">Delete downloaded models</button>
+        </div>
+        <p class="note">Each phrase is saved after it is spoken once, so it plays instantly next time. Everything runs on this device.</p>
+      </section>
+    </div>
+  </dialog>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "dmv-vocabulary",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "kokoro-js": "^1.2.1",
+    "vite": "^8.4.4"
+  }
+}
